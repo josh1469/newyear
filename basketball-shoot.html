@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Basketball Shoot - Voucher Rush</title>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Trebuchet MS", Arial, sans-serif;
+    background: radial-gradient(circle at 50% 20%, #7c2d12, #1a0601 70%);
+    color: #fff7ed;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .game {
+    position: relative;
+    width: min(100vw, calc(100vh * 390 / 844), 390px);
+    width: min(100vw, calc(100svh * 390 / 844), 390px);
+    aspect-ratio: 390 / 844;
+    overflow: hidden;
+    border: 2px solid #ffb454;
+    border-radius: 26px;
+    box-shadow: 0 0 40px rgba(255,122,24,.55), inset 0 0 30px rgba(0,0,0,.5);
+    touch-action: none;
+    background: #1a0601;
+  }
+  @media (max-width: 480px) {
+    .game {
+      width: min(100vw, calc(100vh * 390 / 844));
+      width: min(100vw, calc(100svh * 390 / 844));
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .hud {
+    position: absolute;
+    top: 12px; left: 0; right: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 0 14px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .hud-left .score {
+    font-size: 42px;
+    font-weight: 900;
+    line-height: 1;
+    color: #fff7ed;
+    text-shadow: 0 3px 0 #7c2d12, 0 0 18px rgba(255,180,84,.9);
+  }
+  .hud-left .sub {
+    font-size: 10px;
+    letter-spacing: 1.4px;
+    opacity: .9;
+    margin-top: 4px;
+    color: #ffd8a8;
+  }
+  .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .chip {
+    pointer-events: auto;
+    background: rgba(26,6,1,.72);
+    border: 1px solid rgba(255,180,84,.75);
+    color: #ffd8a8;
+    border-radius: 20px;
+    padding: 6px 11px;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    cursor: pointer;
+  }
+  .chip:active { transform: scale(.96); }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(20,5,0,.74);
+    backdrop-filter: blur(5px);
+    text-align: center;
+  }
+  .overlay.show { display: flex; }
+  .overlay.see-through {
+    background: rgba(20,5,0,.08);
+    backdrop-filter: none;
+    align-items: flex-end;
+    padding-bottom: 28px;
+  }
+  .overlay.see-through .panel {
+    background: linear-gradient(160deg, rgba(124,45,18,.88), rgba(26,6,1,.9));
+    max-width: 340px;
+  }
+  .panel {
+    width: 100%;
+    max-width: 350px;
+    background: linear-gradient(160deg, rgba(124,45,18,.96), rgba(26,6,1,.97));
+    border: 2px solid #ffb454;
+    border-radius: 18px;
+    padding: 24px 20px;
+    box-shadow: 0 0 35px rgba(255,122,24,.5), inset 0 0 20px rgba(255,180,84,.12);
+    max-height: calc(100% - 20px);
+    overflow-y: auto;
+  }
+  .kicker {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: #ffb454;
+    font-weight: 800;
+  }
+  .panel h1 {
+    font-size: 34px;
+    line-height: 1.05;
+    margin: 8px 0 6px;
+    text-shadow: 0 3px 0 #7c2d12;
+  }
+  .panel h2 { font-size: 24px; margin: 8px 0; }
+  .panel p { font-size: 13px; line-height: 1.5; color: #ffead4; margin: 10px 0; }
+  .big-score { font-size: 56px; font-weight: 900; color: #ffb454; line-height: 1; margin: 8px 0; }
+
+  .btn {
+    display: inline-block;
+    margin-top: 14px;
+    padding: 12px 26px;
+    border: none;
+    border-radius: 30px;
+    background: linear-gradient(180deg, #ffb454, #ff7a18);
+    color: #2a0a02;
+    font: 900 14px "Trebuchet MS", Arial, sans-serif;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #9a3412, 0 8px 20px rgba(0,0,0,.4);
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #9a3412; }
+  .btn.soft {
+    background: transparent;
+    color: #ffd8a8;
+    border: 1px solid rgba(255,180,84,.7);
+    box-shadow: none;
+    padding: 10px 18px;
+    font-size: 12px;
+  }
+
+  .reward-msg {
+    font-size: 13px;
+    line-height: 1.55;
+    color: #ffe0b2;
+    background: rgba(255,122,24,.14);
+    border: 1px dashed rgba(255,180,84,.55);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin: 12px 0;
+  }
+  .voucher-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(88px, 1fr));
+    gap: 8px;
+    margin: 12px 0 4px;
+  }
+  .voucher {
+    min-height: 54px;
+    border-radius: 10px;
+    cursor: pointer;
+    border: 1px dashed rgba(255,180,84,.85);
+    background: linear-gradient(160deg, rgba(255,122,24,.18), rgba(124,45,18,.4));
+    color: #ffd8a8;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-family: "Trebuchet MS", Arial, sans-serif;
+    padding: 6px 4px;
+  }
+  .voucher:hover { filter: brightness(1.08); }
+  .voucher .v-idx { font-size: 9px; opacity: .65; letter-spacing: 1px; }
+  .voucher .v-code { font-size: 12px; font-weight: 900; letter-spacing: 1px; word-break: break-all; }
+  .voucher.revealed {
+    border-style: solid;
+    border-color: #ffd166;
+    background: linear-gradient(160deg, #ffd166, #ff7a18 70%, #f4511e);
+    color: #3b0d02;
+    box-shadow: 0 0 14px rgba(255,122,24,.7);
+  }
+  .voucher.revealed .v-idx { color: #6b1c03; opacity: .75; }
+  .hint-line { font-size: 10px; color: #ffb454; letter-spacing: .4px; margin-top: 4px; }
+
+  .secret-box {
+    margin: 16px auto 8px;
+    padding: 18px 12px;
+    border-radius: 14px;
+    border: 2px solid #ffd166;
+    background: linear-gradient(145deg, rgba(255,209,102,.18), rgba(255,122,24,.25));
+    box-shadow: 0 0 26px rgba(255,209,102,.35), inset 0 0 18px rgba(255,209,102,.12);
+  }
+  .secret-label { font-size: 10px; letter-spacing: 3px; color: #ffd8a8; font-weight: 800; }
+  .secret-code {
+    font-size: clamp(24px, 7vw, 36px);
+    font-weight: 900;
+    letter-spacing: 4px;
+    color: #fff7ed;
+    text-shadow: 0 0 20px #ffd166;
+    margin-top: 8px;
+    word-break: break-all;
+  }
+
+  .toast {
+    position: absolute;
+    left: 50%; bottom: 86px;
+    transform: translate(-50%, 20px);
+    z-index: 6;
+    background: rgba(26,6,1,.92);
+    border: 1px solid #ffb454;
+    border-radius: 22px;
+    padding: 9px 16px;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity .25s, transform .25s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .hint {
+    position: absolute;
+    bottom: 78px; left: 0; right: 0;
+    z-index: 3;
+    text-align: center;
+    font-size: 12px;
+    letter-spacing: 1.2px;
+    color: #fff7ed;
+    text-shadow: 0 2px 6px #1a0601;
+    pointer-events: none;
+    animation: hintPulse 1.3s ease-in-out infinite;
+    padding: 0 12px;
+  }
+  @keyframes hintPulse { 50% { opacity: .35; } }
+</style>
+</head>
+<body>
+
+<div class="game" id="game">
+  <canvas id="canvas" width="390" height="844"></canvas>
+
+  <div class="hud">
+    <div class="hud-left">
+      <div class="score" id="score">0</div>
+      <div class="sub">BEST <span id="best">0</span></div>
+    </div>
+    <div class="hud-right">
+      <button class="chip" id="soundBtn">SOUND ON</button>
+    </div>
+  </div>
+
+  <div class="hint" id="hint">DRAG &amp; RELEASE TO SHOOT</div>
+  <div class="toast" id="toast"></div>
+
+  <!-- START -->
+  <div class="overlay show see-through" id="startScreen">
+    <div class="panel">
+      <div class="kicker">VOUCHER RUSH</div>
+      <h1>BASKETBALL<br>SHOOT</h1>
+      <p>Drag the ball to aim, release to shoot. Score as many baskets as you can. Miss a shot and it's game over!</p>
+      <p style="font-size:11px;opacity:.8;margin-top:4px;">Drag in any direction to aim. Higher scores make the ring harder.</p>
+      <button class="btn" id="startBtn">PLAY NOW</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER / REWARD -->
+  <div class="overlay" id="overScreen">
+    <div class="panel" id="overPanel"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const W = 390, H = 844;
+  const GROUND_Y = H - 90;
+  const BALL_R = 18;
+  const GRAVITY = 1400;
+
+  const canvas = document.getElementById("canvas");
+  const ctx = canvas.getContext("2d");
+  const el = (id) => document.getElementById(id);
+  const scoreEl = el("score"), bestEl = el("best"), hintEl = el("hint"), toastEl = el("toast");
+
+  // ---------- rewards ----------
+  const REWARDS = {
+    tier1: {
+      min: 21, max: 40,
+      codes: ["AQQBDY","KZAXUB","SFTUDH","9CXB9C","NXCBUT","93VF28","HF6CAD","VG5ULO","P5B4JU","TWSJHV","BTRENY","25RUER","OBFFZJ","OAZGUK","GDTCUK"],
+      text: "Claim the Code at the Voucher button on the 10.0.0.1/client for free wifi"
+    },
+    tier2: {
+      min: 41, max: 75,
+      codes: ["JTRCGU","N9XXGA","XZAOWW","BKQEHM","FZSP78","70PYHS","DKCYGW","NAQXE4","KFQFFB","PEVRXM"],
+      text: "Wow you rock! Claim the Code at the Voucher button on the 10.0.0.1/client for free wifi"
+    },
+    tier3: {
+      min: 76, max: 99,
+      codes: ["1WED5J","SSR19W","XNL6MT","9SWNA8","ZP9Y6K"],
+      text: "You are wizzard, You've reach this point! Claim the Code at the Voucher button on the 10.0.0.1/client for free wifi"
+    },
+    tier4: {
+      min: 100, max: Infinity,
+      secret: "CEEYUI2027",
+      text: "Tell The Secret Code to Madam Vic for Prize"
+    }
+  };
+
+  // ---------- audio ----------
+  let audioCtx = null, soundOn = true;
+  function beep(freq, duration, type, gain) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const vol = audioCtx.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      vol.gain.setValueAtTime(gain || 0.05, audioCtx.currentTime);
+      vol.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(vol); vol.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+  function scoreSound() { beep(740, 0.12, "sine", 0.06); setTimeout(() => beep(980, 0.14, "sine", 0.05), 70); }
+  function missSound() { beep(180, 0.28, "sawtooth", 0.05); }
+  function shootSound() { beep(420, 0.07, "triangle", 0.04); }
+
+  // ---------- state ----------
+  let state = "menu"; // menu, aiming, flying, scoring, over
+  let score = 0, best = 0, lastTime = 0;
+  let ball, hoop, particles, netAnim, aim;
+  let scorePopups = [];
+
+  try { best = Number(localStorage.getItem("basketballShootBest_v1")) || 0; } catch (e) {}
+  bestEl.textContent = String(best);
+
+  function defaultBallPos() {
+    return { x: W / 2, y: GROUND_Y - BALL_R - 2 };
+  }
+
+  function resetBall() {
+    const p = defaultBallPos();
+    ball = {
+      x: p.x, y: p.y,
+      vx: 0, vy: 0,
+      r: BALL_R,
+      rot: 0,
+      scored: false,
+      launched: false
+    };
+  }
+
+  function makeHoop(forScore) {
+    const h = getHoopBehavior(forScore);
+    const rimY = 260;
+    const rimW = 62;
+    let x;
+    if (h.mode === "random") {
+      x = 80 + Math.random() * (W - 160);
+    } else {
+      x = W / 2;
+    }
+    return {
+      x: x,
+      y: rimY,
+      rimW: rimW,
+      backW: 90,
+      backH: 60,
+      dir: Math.random() < 0.5 ? -1 : 1,
+      speed: h.speed,
+      mode: h.mode,
+      moveMin: 75,
+      moveMax: W - 75
+    };
+  }
+
+  function getHoopBehavior(s) {
+    // s is the current score (before this shot is scored). Behavior applies to current difficulty.
+    // After scoring, we update for next shot based on new score.
+    if (s <= 10) return { mode: "fixed", speed: 0 };
+    if (s <= 20) return { mode: "random", speed: 0 };
+    if (s <= 30) return { mode: "move", speed: 120 };
+    if (s <= 49) return { mode: "random", speed: 0 };
+    if (s <= 60) return { mode: "move", speed: 170 };
+    if (s <= 70) return { mode: "move", speed: 230 };
+    if (s <= 75) return { mode: "move", speed: 300 };
+    if (s <= 99) return { mode: "random", speed: 0 };
+    return { mode: "move", speed: 390 };
+  }
+
+  function applyHoopForScore(s) {
+    const b = getHoopBehavior(s);
+    hoop.mode = b.mode;
+    hoop.speed = b.speed;
+    if (b.mode === "random") {
+      repositionHoop();
+    } else if (b.mode === "fixed") {
+      hoop.x = W / 2;
+    }
+    // for move mode, keep current x but update speed/direction
+  }
+
+  function repositionHoop() {
+    const margin = 80;
+    let nx;
+    let tries = 0;
+    do {
+      nx = margin + Math.random() * (W - margin * 2);
+      tries++;
+    } while (Math.abs(nx - hoop.x) < 60 && tries < 20);
+    hoop.x = nx;
+  }
+
+  function resetGame() {
+    score = 0;
+    lastTime = 0;
+    particles = [];
+    scorePopups = [];
+    netAnim = 0;
+    aim = { active: false, downX: 0, downY: 0, curX: 0, curY: 0, pointerId: null };
+    hoop = makeHoop(0);
+    resetBall();
+    state = "aiming";
+    scoreEl.textContent = "0";
+    bestEl.textContent = String(best);
+    hintEl.style.display = "block";
+  }
+
+  // ---------- input / aiming ----------
+  function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: (e.clientX - rect.left) * (W / rect.width),
+      y: (e.clientY - rect.top) * (H / rect.height)
+    };
+  }
+
+  function getShotFromAim() {
+    const dx = aim.curX - aim.downX; // drag direction
+    const dy = aim.curY - aim.downY;
+    const rawPower = Math.min(Math.sqrt(dx * dx + dy * dy), 180) / 180;
+    // Aim where player drags: up/left/right. Dragging down gives a soft upward shot.
+    let aimX = dx * 2.1;
+    let aimY = dy * 2.1 - 120 - rawPower * 220;
+    aimY = Math.min(aimY, -60); // always shoot upward
+    const angle = Math.atan2(aimY, aimX);
+    const minA = -Math.PI + 0.2;
+    const maxA = -0.2;
+    const a = Math.max(minA, Math.min(maxA, angle));
+    const speed = 650 + rawPower * 850;
+    return { angle: a, power: rawPower, speed, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed };
+  }
+
+  function pointerDown(e) {
+    if (e.target.closest && e.target.closest("button")) return;
+    if (state !== "aiming") return;
+    const p = getPos(e);
+    if (e.cancelable) e.preventDefault();
+    aim.active = true;
+    aim.pointerId = e.pointerId;
+    aim.downX = p.x;
+    aim.downY = p.y;
+    aim.curX = p.x;
+    aim.curY = p.y;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+  }
+
+  function pointerMove(e) {
+    if (!aim.active || e.pointerId !== aim.pointerId) return;
+    if (e.cancelable) e.preventDefault();
+    const p = getPos(e);
+    aim.curX = p.x;
+    aim.curY = p.y;
+  }
+
+  function pointerUp(e) {
+    if (!aim.active || e.pointerId !== aim.pointerId) return;
+    if (e.cancelable) e.preventDefault();
+    aim.active = false;
+    const shot = getShotFromAim();
+    if (shot.power < 0.08) return; // tiny drag, ignore
+    ball.vx = shot.vx;
+    ball.vy = shot.vy;
+    ball.launched = true;
+    ball.scored = false;
+    state = "flying";
+    hintEl.style.display = "none";
+    shootSound();
+  }
+
+  canvas.addEventListener("pointerdown", pointerDown);
+  canvas.addEventListener("pointermove", pointerMove);
+  canvas.addEventListener("pointerup", pointerUp);
+  canvas.addEventListener("pointercancel", pointerUp);
+
+  // ---------- game logic ----------
+  function endGame(reason) {
+    if (state === "over") return;
+    state = "over";
+    if (score > best) {
+      best = score;
+      try { localStorage.setItem("basketballShootBest_v1", String(best)); } catch (e) {}
+    }
+    bestEl.textContent = String(best);
+    missSound();
+    showGameOver(reason);
+  }
+
+  function awardScore() {
+    if (ball.scored) return;
+    ball.scored = true;
+    score++;
+    scoreEl.textContent = String(score);
+    scoreSound();
+    netAnim = 1;
+    scorePopups.push({ x: hoop.x, y: hoop.y - 30, text: "+1", life: 1, vy: -40 });
+    for (let i = 0; i < 14; i++) {
+      particles.push({
+        x: hoop.x + (Math.random() - 0.5) * 40,
+        y: hoop.y + 8,
+        vx: (Math.random() - 0.5) * 220,
+        vy: (Math.random() - 0.8) * 220,
+        life: 0.8 + Math.random() * 0.4,
+        color: i % 2 ? "#ffb454" : "#fff7ed",
+        size: 2 + Math.random() * 3
+      });
+    }
+    // prepare next shot after short delay
+    setTimeout(() => {
+      if (state === "over") return;
+      applyHoopForScore(score);
+      resetBall();
+      state = "aiming";
+    }, 650);
+  }
+
+  function update(dt) {
+    // hoop movement
+    if (hoop.mode === "move" && hoop.speed > 0) {
+      hoop.x += hoop.dir * hoop.speed * dt;
+      if (hoop.x < hoop.moveMin) { hoop.x = hoop.moveMin; hoop.dir = 1; }
+      if (hoop.x > hoop.moveMax) { hoop.x = hoop.moveMax; hoop.dir = -1; }
+    }
+
+    // net animation decay
+    if (netAnim > 0) netAnim = Math.max(0, netAnim - dt * 3);
+
+    // particles
+    particles.forEach(p => {
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += 500 * dt; p.life -= dt;
+    });
+    particles = particles.filter(p => p.life > 0);
+    scorePopups.forEach(p => { p.y += p.vy * dt; p.life -= dt * 1.2; });
+    scorePopups = scorePopups.filter(p => p.life > 0);
+
+    if (state === "flying") {
+      ball.vy += GRAVITY * dt;
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+      ball.rot += ball.vx * dt * 0.02;
+
+      // out of bounds - no wall bounce, miss if it leaves play area
+      if (ball.x < -ball.r - 20 || ball.x > W + ball.r + 20 || ball.y < -120) {
+        if (!ball.scored) { endGame("miss"); return; }
+      }
+
+      // soft backboard: only deflect if ball is clearly behind/above board area, not blocking front shots
+      const bbTop = hoop.y - 54;
+      const bbBot = hoop.y - 16;
+      const bbL = hoop.x - 46;
+      const bbR = hoop.x + 46;
+      if (ball.y < hoop.y - 10 && ball.x + ball.r > bbL && ball.x - ball.r < bbR &&
+          ball.y + ball.r > bbTop && ball.y - ball.r < bbBot && ball.vy < 0) {
+        // ball rising into back of board - gentle deflect
+        ball.y = bbBot + ball.r;
+        ball.vy = Math.abs(ball.vy) * 0.35;
+        ball.vx *= 0.85;
+      }
+
+      // rim collision: only when hitting rim from outside/top; let downward shots through center
+      if (!ball.scored) {
+        const rimPts = [{ x: hoop.x - hoop.rimW / 2, y: hoop.y }, { x: hoop.x + hoop.rimW / 2, y: hoop.y }];
+        const inCenter = Math.abs(ball.x - hoop.x) < hoop.rimW / 2 - ball.r * 0.45;
+        const passingDown = ball.vy > 0 && ball.y >= hoop.y - ball.r - 4;
+        if (!(inCenter && passingDown)) {
+          rimPts.forEach((rp) => {
+            const dx = ball.x - rp.x;
+            const dy = ball.y - rp.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+            const minD = ball.r + 4;
+            if (dist < minD && dist > 0.001) {
+              const nx = dx / dist, ny = dy / dist;
+              const dot = ball.vx * nx + ball.vy * ny;
+              if (dot < 0) {
+                ball.x = rp.x + nx * minD;
+                ball.y = rp.y + ny * minD;
+                ball.vx -= 1.4 * dot * nx;
+                ball.vy -= 1.4 * dot * ny;
+                ball.vx *= 0.6;
+                ball.vy *= 0.6;
+                beep(220, 0.04, "square", 0.025);
+              }
+            }
+          });
+        }
+      }
+
+      // scoring detection: generous window as ball passes through rim
+      if (!ball.scored) {
+        const rimL = hoop.x - hoop.rimW / 2 + ball.r * 0.45;
+        const rimR = hoop.x + hoop.rimW / 2 - ball.r * 0.45;
+        const prevY = ball.y - ball.vy * dt;
+        const crossedRim = prevY <= hoop.y + 6 && ball.y >= hoop.y - 6;
+        if (ball.vy > 0 && crossedRim && ball.x > rimL && ball.x < rimR) {
+          awardScore();
+        }
+      }
+
+      // miss: ball hits ground or falls well below
+      if (ball.y - ball.r > GROUND_Y + 30) {
+        if (!ball.scored) {
+          endGame("miss");
+        }
+      }
+    }
+  }
+
+  // ---------- drawing ----------
+  function drawBackground() {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#2a0a02");
+    sky.addColorStop(0.35, "#7c2d12");
+    sky.addColorStop(0.7, "#c2410c");
+    sky.addColorStop(1, "#ff9a3c");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // sun glow
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    const glow = ctx.createRadialGradient(W - 70, 120, 10, W - 70, 120, 120);
+    glow.addColorStop(0, "#ffd166");
+    glow.addColorStop(1, "rgba(255,209,102,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    // distant buildings silhouette
+    ctx.fillStyle = "rgba(40,10,3,0.35)";
+    for (let i = 0; i < 8; i++) {
+      const bx = i * 55 - 10;
+      const bh = 80 + (i * 37 % 90);
+      ctx.fillRect(bx, GROUND_Y - bh, 45, bh);
+    }
+
+    // court floor
+    ctx.fillStyle = "#3b1206";
+    ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+    const courtGrad = ctx.createLinearGradient(0, GROUND_Y, 0, H);
+    courtGrad.addColorStop(0, "#a44a1a");
+    courtGrad.addColorStop(1, "#5c1d09");
+    ctx.fillStyle = courtGrad;
+    ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+    // court lines
+    ctx.strokeStyle = "rgba(255,247,237,0.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, GROUND_Y); ctx.lineTo(W, GROUND_Y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(W / 2, GROUND_Y, 55, Math.PI, 0);
+    ctx.stroke();
+    ctx.strokeRect(W / 2 - 50, GROUND_Y, 100, 80);
+  }
+
+  function drawHoop() {
+    if (!hoop) return;
+    const x = hoop.x, y = hoop.y;
+    const rimW = hoop.rimW;
+    const backW = 92, backH = 64;
+    const bbY = y - 54;
+
+    // backboard (facing front)
+    ctx.save();
+    ctx.fillStyle = "rgba(255,247,237,0.95)";
+    ctx.strokeStyle = "#d1d5db";
+    ctx.lineWidth = 3;
+    roundRect(x - backW / 2, bbY, backW, backH, 6);
+    ctx.fill(); ctx.stroke();
+    // inner square
+    ctx.strokeStyle = "#ef4444";
+    ctx.lineWidth = 2.5;
+    ctx.strokeRect(x - 18, y - 18, 36, 28);
+    ctx.restore();
+
+    // rim connector (behind rim, attached to board)
+    ctx.strokeStyle = "#b91c1c";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(x - 10, y);
+    ctx.lineTo(x - 10, y - 2);
+    ctx.moveTo(x + 10, y);
+    ctx.lineTo(x + 10, y - 2);
+    ctx.stroke();
+
+    // net
+    ctx.strokeStyle = "rgba(255,247,237,0.8)";
+    ctx.lineWidth = 1.5;
+    const netDrop = 30 + netAnim * 10;
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      const nx = x - rimW / 2 + 4 + t * (rimW - 8);
+      const sway = Math.sin(i * 1.2 + Date.now() * 0.003) * (1 + netAnim * 3);
+      ctx.beginPath();
+      ctx.moveTo(nx, y + 2);
+      ctx.quadraticCurveTo(nx + sway, y + netDrop * 0.65, x + (nx - x) * 0.45, y + netDrop);
+      ctx.stroke();
+    }
+    for (let j = 1; j <= 3; j++) {
+      const t = j / 4;
+      const ny = y + 3 + t * netDrop;
+      const inset = t * (rimW * 0.28);
+      ctx.beginPath();
+      ctx.moveTo(x - rimW / 2 + 4 + inset, ny);
+      ctx.lineTo(x + rimW / 2 - 4 - inset, ny);
+      ctx.stroke();
+    }
+
+    // rim (front-facing oval)
+    ctx.save();
+    ctx.strokeStyle = "#dc2626";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rimW / 2, 7, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = "rgba(255,255,255,0.25)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(x, y - 1, rimW / 2 - 2, 5, 0, Math.PI, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function roundRect(x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function drawBall() {
+    if (!ball) return;
+    ctx.save();
+    ctx.translate(ball.x, ball.y);
+    ctx.rotate(ball.rot);
+
+    // shadow when on ground/aiming
+    if (state === "aiming") {
+      ctx.save();
+      ctx.scale(1, 0.3);
+      ctx.fillStyle = "rgba(0,0,0,0.25)";
+      ctx.beginPath();
+      ctx.arc(0, (GROUND_Y - ball.y + ball.r) / 0.3, ball.r * 0.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    const grad = ctx.createRadialGradient(-5, -6, 3, 0, 0, ball.r);
+    grad.addColorStop(0, "#ffb454");
+    grad.addColorStop(0.7, "#f97316");
+    grad.addColorStop(1, "#c2410c");
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, ball.r, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = "#7c2d12";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(0, 0, ball.r - 1, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-ball.r + 1, 0); ctx.lineTo(ball.r - 1, 0); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -ball.r + 1); ctx.lineTo(0, ball.r - 1); ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(-ball.r * 0.7, 0, ball.r * 0.85, -1.15, 1.15);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(ball.r * 0.7, 0, ball.r * 0.85, Math.PI - 1.15, Math.PI + 1.15);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  function drawAim() {
+    if (state !== "aiming" || !aim.active) return;
+    const shot = getShotFromAim();
+    if (shot.power < 0.02) return;
+
+    // trajectory preview
+    ctx.save();
+    let px = ball.x, py = ball.y, pvx = shot.vx, pvy = shot.vy;
+    const simDt = 1 / 60;
+    for (let i = 0; i < 60; i++) {
+      pvy += GRAVITY * simDt * 2;
+      px += pvx * simDt * 2;
+      py += pvy * simDt * 2;
+      if (py > GROUND_Y + 10) break;
+      if (px < -30 || px > W + 30 || py < -180) break;
+      if (i % 2 === 0) {
+        ctx.globalAlpha = Math.max(0.2, 0.9 - i * 0.012);
+        ctx.fillStyle = "#fff7ed";
+        ctx.beginPath();
+        ctx.arc(px, py, Math.max(2.2, 4 - i * 0.03), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+
+    // aim line from ball in shot direction
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = "#ffb454";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 6]);
+    ctx.beginPath();
+    ctx.moveTo(ball.x, ball.y);
+    ctx.lineTo(ball.x + Math.cos(shot.angle) * (45 + shot.power * 60), ball.y + Math.sin(shot.angle) * (45 + shot.power * 60));
+    ctx.stroke();
+    ctx.restore();
+
+    // power meter (floating, no boxed background)
+    const meterW = 72, meterH = 6;
+    const mx = ball.x - meterW / 2;
+    const my = ball.y + ball.r + 18;
+    ctx.save();
+    ctx.globalAlpha = 0.35;
+    ctx.fillStyle = "#fff7ed";
+    roundRect(mx, my, meterW, meterH, 3); ctx.fill();
+    ctx.globalAlpha = 0.95;
+    const pGrad = ctx.createLinearGradient(mx, 0, mx + meterW, 0);
+    pGrad.addColorStop(0, "#ffd166");
+    pGrad.addColorStop(1, "#ff4d2e");
+    ctx.fillStyle = pGrad;
+    roundRect(mx, my, meterW * shot.power, meterH, 3); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function drawScorePopups() {
+    scorePopups.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = "#fff7ed";
+      ctx.font = "900 28px 'Trebuchet MS', Arial";
+      ctx.textAlign = "center";
+      ctx.fillText(p.text, p.x, p.y);
+    });
+    ctx.globalAlpha = 1;
+    ctx.textAlign = "left";
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    drawBackground();
+    drawHoop();
+    drawAim();
+    drawBall();
+    drawParticles();
+    drawScorePopups();
+  }
+
+  function loop(time) {
+    const dt = Math.min(0.033, (time - lastTime) / 1000 || 0);
+    lastTime = time;
+    if (state === "aiming" || state === "flying" || state === "scoring") update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- game over / rewards ----------
+  function getRewardTier(s) {
+    if (s >= 100) return REWARDS.tier4;
+    if (s >= 76) return REWARDS.tier3;
+    if (s >= 41) return REWARDS.tier2;
+    if (s >= 21) return REWARDS.tier1;
+    return null;
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  }
+
+  function showGameOver(reason) {
+    const tier = getRewardTier(score);
+    const reasonText = "You missed the shot!";
+    let html = `
+      <div class="kicker">GAME OVER</div>
+      <h2>${reasonText}</h2>
+      <div class="big-score">${score}</div>
+      <p>Best score: <b>${best}</b></p>
+    `;
+
+    if (tier) {
+      html += `<p class="reward-msg">${esc(tier.text)}</p>`;
+      if (tier.secret) {
+        html += `
+          <div class="secret-box">
+            <div class="secret-label">SECRET CODE</div>
+            <div class="secret-code">${esc(tier.secret)}</div>
+          </div>
+          <button class="btn soft" id="copySecretBtn" type="button">COPY SECRET CODE</button>
+        `;
+      } else {
+        html += `<p class="hint-line">TAP EACH CARD TO REVEAL A CODE · TAP AGAIN TO COPY</p>`;
+        html += `<div class="voucher-grid" id="voucherGrid">` +
+          tier.codes.map((c, i) => `
+            <button class="voucher" type="button" data-code="${esc(c)}">
+              <span class="v-idx">${String(i + 1).padStart(2, "0")}</span>
+              <span class="v-code">••••••</span>
+            </button>
+          `).join("") + `</div>`;
+        html += `<button class="btn soft" id="copyAllBtn" type="button">COPY REVEALED CODES</button>`;
+      }
+    } else {
+      html += `<p style="font-size:12px;opacity:.85;">Score 21 or more to unlock voucher codes. Keep shooting!</p>`;
+    }
+
+    html += `<div style="margin-top:6px;"><button class="btn" id="retryBtn" type="button">PLAY AGAIN</button></div>`;
+
+    el("overPanel").innerHTML = html;
+    el("overScreen").classList.add("show");
+
+    // wire up events
+    const panel = el("overPanel");
+    panel.addEventListener("click", (e) => {
+      const voucher = e.target.closest(".voucher");
+      if (voucher) {
+        const codeNode = voucher.querySelector(".v-code");
+        if (!voucher.classList.contains("revealed")) {
+          voucher.classList.add("revealed");
+          codeNode.textContent = voucher.dataset.code;
+          beep(900, 0.1, "sine", 0.05);
+        } else {
+          copyText(voucher.dataset.code);
+        }
+        return;
+      }
+      if (e.target.closest("#copyAllBtn")) {
+        const codes = Array.from(panel.querySelectorAll(".voucher.revealed")).map(v => v.dataset.code);
+        if (codes.length) copyText(codes.join("\n"));
+        else showToast("REVEAL A CODE FIRST");
+        return;
+      }
+      if (e.target.closest("#copySecretBtn")) {
+        copyText(REWARDS.tier4.secret);
+        return;
+      }
+      if (e.target.closest("#retryBtn")) {
+        startGame();
+      }
+    });
+  }
+
+  // ---------- utilities ----------
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(showToast.t);
+    showToast.t = setTimeout(() => toastEl.classList.remove("show"), 1600);
+  }
+
+  function copyText(text) {
+    const done = () => showToast("COPIED!");
+    const fail = () => showToast("COPY FAILED");
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done, fail));
+    } else {
+      fallbackCopy(text, done, fail);
+    }
+  }
+
+  function fallbackCopy(text, done, fail) {
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = document.execCommand("copy");
+      document.body.removeChild(ta);
+      ok ? done() : fail();
+    } catch (e) { fail(); }
+  }
+
+  function startGame() {
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+    el("startScreen").classList.remove("show");
+    el("overScreen").classList.remove("show");
+    resetGame();
+    beep(660, 0.1, "triangle", 0.05);
+  }
+
+  // ---------- buttons ----------
+  el("startBtn").addEventListener("click", (e) => { e.preventDefault(); startGame(); });
+  el("soundBtn").addEventListener("click", (e) => {
+    e.preventDefault();
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? "SOUND ON" : "SOUND OFF";
+    if (soundOn) beep(700, 0.07, "sine", 0.04);
+  });
+
+  // prevent scroll/zoom gestures on game area
+  document.addEventListener("touchmove", (e) => {
+    if (e.target.closest && e.target.closest(".game")) e.preventDefault();
+  }, { passive: false });
+
+  // Initialize visible objects for the menu screen
+  hoop = makeHoop(0);
+  resetBall();
+  particles = [];
+  scorePopups = [];
+  netAnim = 0;
+  aim = { active: false, downX: 0, downY: 0, curX: 0, curY: 0, pointerId: null };
+
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

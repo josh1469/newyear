@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Flappy City - Voucher Rush</title>
+<style>
+  * { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    font-family: "Trebuchet MS", Arial, sans-serif;
+    background: radial-gradient(circle at 50% 20%, #7c2d12, #1a0601 70%);
+    color: #fff7ed;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  .game {
+    position: relative;
+    /* phone-sized portrait: 390 x 844 */
+    width: min(100vw, calc(100vh * 390 / 844), 390px);
+    width: min(100vw, calc(100svh * 390 / 844), 390px);
+    aspect-ratio: 390 / 844;
+    overflow: hidden;
+    border: 2px solid #ffb454;
+    border-radius: 26px;
+    box-shadow: 0 0 40px rgba(255,122,24,.55), inset 0 0 30px rgba(0,0,0,.5);
+    touch-action: manipulation;
+  }
+  /* On an actual phone, go edge-to-edge with no frame */
+  @media (max-width: 480px) {
+    .game {
+      width: min(100vw, calc(100vh * 390 / 844));
+      width: min(100vw, calc(100svh * 390 / 844));
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .hud {
+    position: absolute;
+    top: 12px; left: 0; right: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 0 14px;
+    pointer-events: none;
+    z-index: 3;
+  }
+  .hud .score {
+    font-size: 42px;
+    font-weight: 900;
+    line-height: 1;
+    color: #fff7ed;
+    text-shadow: 0 3px 0 #7c2d12, 0 0 18px rgba(255,180,84,.9);
+  }
+  .hud .best {
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    opacity: .9;
+    margin-top: 4px;
+  }
+  .hud-right { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+  .chip {
+    pointer-events: auto;
+    background: rgba(26,6,1,.72);
+    border: 1px solid rgba(255,180,84,.75);
+    color: #ffd8a8;
+    border-radius: 20px;
+    padding: 7px 12px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .6px;
+    cursor: pointer;
+  }
+  .chip:active { transform: scale(.96); }
+
+  .overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 22px;
+    background: rgba(20,5,0,.72);
+    backdrop-filter: blur(5px);
+    text-align: center;
+  }
+  .overlay.show { display: flex; }
+  .panel {
+    width: 100%;
+    max-width: 350px;
+    background: linear-gradient(160deg, rgba(124,45,18,.96), rgba(26,6,1,.97));
+    border: 2px solid #ffb454;
+    border-radius: 18px;
+    padding: 24px 20px;
+    box-shadow: 0 0 35px rgba(255,122,24,.5), inset 0 0 20px rgba(255,180,84,.12);
+  }
+  .kicker {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: #ffb454;
+    font-weight: 800;
+  }
+  .panel h1 {
+    font-size: 34px;
+    line-height: 1.05;
+    margin: 8px 0 6px;
+    text-shadow: 0 3px 0 #7c2d12;
+  }
+  .panel h2 { font-size: 24px; margin: 8px 0; }
+  .panel p { font-size: 13px; line-height: 1.5; color: #ffead4; margin: 10px 0; }
+  .big-score { font-size: 56px; font-weight: 900; color: #ffb454; line-height: 1; }
+
+  .btn {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 12px 26px;
+    border: none;
+    border-radius: 30px;
+    background: linear-gradient(180deg, #ffb454, #ff7a18);
+    color: #2a0a02;
+    font: 900 14px "Trebuchet MS", Arial, sans-serif;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 5px 0 #9a3412, 0 8px 20px rgba(0,0,0,.4);
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #9a3412; }
+  .btn.soft {
+    background: transparent;
+    color: #ffd8a8;
+    border: 1px solid rgba(255,180,84,.7);
+    box-shadow: none;
+    padding: 10px 18px;
+  }
+
+  .code-box {
+    margin: 16px 0 6px;
+    padding: 14px 10px;
+    border: 2px dashed #ffb454;
+    border-radius: 12px;
+    background: rgba(255,122,24,.12);
+    font-size: clamp(24px, 7vw, 32px);
+    font-weight: 900;
+    letter-spacing: 5px;
+    color: #fff7ed;
+    text-shadow: 0 0 16px rgba(255,180,84,.8);
+    word-break: break-all;
+  }
+  .code-label { font-size: 10px; letter-spacing: 2px; color: #ffb454; font-weight: 800; }
+  .tier-note { font-size: 12px; color: #ffd8a8; margin: 8px 0 0; }
+
+  .vault-list {
+    max-height: 55vh;
+    overflow-y: auto;
+    margin-top: 12px;
+    display: grid;
+    gap: 8px;
+    text-align: left;
+  }
+  .vault-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: rgba(255,180,84,.1);
+    border: 1px solid rgba(255,180,84,.35);
+    border-radius: 10px;
+    padding: 9px 11px;
+  }
+  .vault-item span { font-weight: 900; letter-spacing: 2px; font-size: 14px; }
+  .vault-item button {
+    background: transparent;
+    border: 1px solid #ffb454;
+    color: #ffd8a8;
+    border-radius: 8px;
+    padding: 5px 9px;
+    font-size: 10px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .empty { font-size: 12px; opacity: .8; }
+
+  .toast {
+    position: absolute;
+    left: 50%; bottom: 86px;
+    transform: translate(-50%, 20px);
+    z-index: 4;
+    background: rgba(26,6,1,.9);
+    border: 1px solid #ffb454;
+    border-radius: 22px;
+    padding: 9px 16px;
+    font-size: 12px;
+    font-weight: 800;
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity .25s, transform .25s;
+    pointer-events: none;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  .hint {
+    position: absolute;
+    bottom: 78px; left: 0; right: 0;
+    z-index: 3;
+    text-align: center;
+    font-size: 12px;
+    letter-spacing: 1.5px;
+    color: #fff7ed;
+    text-shadow: 0 2px 6px #1a0601;
+    pointer-events: none;
+    animation: pulse 1.3s ease-in-out infinite;
+  }
+  @keyframes pulse { 50% { opacity: .35; } }
+</style>
+</head>
+<body>
+
+<div class="game" id="game">
+  <canvas id="canvas" width="390" height="844"></canvas>
+
+  <div class="hud">
+    <div>
+      <div class="score" id="score">0</div>
+      <div class="best">BEST <span id="best">0</span></div>
+    </div>
+    <div class="hud-right">
+      <button class="chip" id="vaultBtn">VAULT (0)</button>
+      <button class="chip" id="soundBtn">SOUND ON</button>
+    </div>
+  </div>
+
+  <div class="hint" id="hint">TAP / SPACE TO FLY</div>
+  <div class="toast" id="toast"></div>
+
+  <!-- START -->
+  <div class="overlay show" id="startScreen">
+    <div class="panel">
+      <div class="kicker">WIFI VOUCHER RUSH</div>
+      <h1>FLAPPY<br>CITY</h1>
+      <p>Fly between the buildings. Reach 10, 20, 30, 40, 50 and 51+ points to unlock random WiFi vouchers. Reach 100 for the secret code.</p>
+      <button class="btn" id="startBtn">PLAY NOW</button>
+    </div>
+  </div>
+
+  <!-- REWARD -->
+  <div class="overlay" id="rewardScreen">
+    <div class="panel">
+      <div class="kicker" id="rewardKicker">SCORE REWARD</div>
+      <h2 id="rewardTitle">Voucher Unlocked!</h2>
+      <p id="rewardText"></p>
+      <div class="code-label" id="codeLabel">YOUR CODE</div>
+      <div class="code-box" id="rewardCode"></div>
+      <p class="tier-note" id="rewardNote"></p>
+      <button class="btn" id="copyBtn">COPY CODE</button>
+      <button class="btn soft" id="continueBtn">CONTINUE FLYING</button>
+    </div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div class="overlay" id="overScreen">
+    <div class="panel">
+      <div class="kicker">CRASHED INTO THE CITY</div>
+      <h2>Game Over</h2>
+      <div class="big-score" id="finalScore">0</div>
+      <p>Best score: <b id="finalBest">0</b></p>
+      <p id="overHint">Check the Vault for your voucher codes.</p>
+      <button class="btn" id="retryBtn">PLAY AGAIN</button>
+      <button class="btn soft" id="overVaultBtn">OPEN VAULT</button>
+    </div>
+  </div>
+
+  <!-- VAULT -->
+  <div class="overlay" id="vaultScreen">
+    <div class="panel">
+      <div class="kicker">THIS SESSION</div>
+      <h2>Voucher Vault</h2>
+      <p>Codes you unlocked. Claim them at the Voucher button on 10.0.0.1/client.</p>
+      <div class="vault-list" id="vaultList"></div>
+      <button class="btn" id="closeVaultBtn">CLOSE</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  const W = 390, H = 844;
+  const GROUND_Y = H - 72;
+  const canvas = document.getElementById("canvas");
+  const ctx = canvas.getContext("2d");
+
+  const el = (id) => document.getElementById(id);
+  const scoreEl = el("score"), bestEl = el("best"), hintEl = el("hint"), toastEl = el("toast");
+
+  const TIERS = [
+    {
+      key: "t1",
+      milestones: [10, 20, 30, 40, 50],
+      codes: ["NHDQ4M","F3ETHS","4VEFFRX","UB48BW","3GC5DF","KK3YCT","WWF2KV","4UCKYK","YGVFKN","2VARMX"],
+      text: "Claim the Code at the Voucher button on the 10.0.0.1/client for free wifi"
+    },
+    {
+      key: "t2",
+      milestones: [51, 61, 71, 81, 91],
+      codes: ["1WED5J","SSR19W","XNL6MT","9SWNA8","ZP9Y6K"],
+      text: "Wow you rock! Claim the Code at the Voucher button on the 10.0.0.1/client for free wifi"
+    },
+    {
+      key: "t3",
+      milestones: [100],
+      codes: [],
+      secret: "BYEUWU2026",
+      text: "Tell The Secret Code to Madam Vic for Prize"
+    }
+  ];
+
+  // ---------- persistent claimed-code store ----------
+  const STORE_KEY = "flappyCityClaimedCodes_v1";
+  function loadClaimed() {
+    try {
+      const raw = localStorage.getItem(STORE_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function saveClaimed(arr) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(arr)); } catch (e) {}
+  }
+  let claimed = loadClaimed();
+  const vault = [];          // codes unlocked in this page session
+  const usedMilestones = new Set();
+
+  // ---------- audio ----------
+  let audioCtx = null, soundOn = true;
+  function beep(freq, duration, type, gain) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const osc = audioCtx.createOscillator();
+      const vol = audioCtx.createGain();
+      osc.type = type || "sine";
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      vol.gain.setValueAtTime(gain || 0.06, audioCtx.currentTime);
+      vol.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+      osc.connect(vol); vol.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + duration);
+    } catch (e) {}
+  }
+
+  // ---------- game state ----------
+  let state = "menu";
+  let stateBeforeVault = null;
+  let bird, buildings, particles, score, best = 0, scroll, lastTime = 0, spawnTimer = 0;
+  let rewardCode = "", rewardKind = "";
+  let lastFlapTime = 0, lastStartTime = 0;
+
+  try { best = Number(localStorage.getItem("flappyCityBest_v1")) || 0; } catch (e) {}
+
+  function resetGame() {
+    bird = { x: 122, y: H / 2, vy: 0, rot: 0, wing: 0 };
+    buildings = [];
+    particles = [];
+    score = 0;
+    scroll = 0;
+    spawnTimer = 0;
+    usedMilestones.clear();
+    scoreEl.textContent = "0";
+    bestEl.textContent = String(best);
+    buildings.push(makeBuilding(W + 90));
+  }
+
+  function makeBuilding(x) {
+    const gap = Math.max(148, 198 - score * 0.85);
+    const minTop = 80;
+    const maxTop = GROUND_Y - gap - 90;
+    const gapTop = minTop + Math.random() * Math.max(60, maxTop - minTop);
+    return {
+      x: x,
+      w: 78,
+      gapTop: gapTop,
+      gapBottom: gapTop + gap,
+      seed: Math.floor(Math.random() * 1000),
+      passed: false
+    };
+  }
+
+  function currentSpeed() { return Math.min(290, 168 + score * 1.7); }
+
+  function flap() {
+    if (state !== "playing") return;
+    // Ignore duplicate/ghost input so one tap = one flap.
+    const now = performance.now();
+    if (lastFlapTime && now - lastFlapTime < 130) return;
+    lastFlapTime = now;
+    bird.vy = -470;
+    for (let i = 0; i < 5; i++) {
+      particles.push({
+        x: bird.x - 12, y: bird.y + 8,
+        vx: -60 - Math.random() * 90, vy: (Math.random() - .5) * 120,
+        life: .5, color: "#ffd8a8", size: 2 + Math.random() * 2
+      });
+    }
+    beep(520, .07, "square", .035);
+  }
+
+  function startGame() {
+    // A tap can fire both pointerdown and a delayed click on mobile.
+    const now = performance.now();
+    if (lastStartTime && now - lastStartTime < 400) return;
+    lastStartTime = now;
+    hideAll();
+    resetGame();
+    state = "playing";
+    hintEl.style.display = "none";
+    beep(660, .1, "triangle", .05);
+  }
+
+  // ---------- voucher logic ----------
+  function checkMilestones() {
+    TIERS.forEach((tier, index) => {
+      tier.milestones.forEach((milestone) => {
+        const tag = tier.key + "_" + milestone;
+        if (score !== milestone || usedMilestones.has(tag)) return;
+        usedMilestones.add(tag);
+
+        if (tier.secret) {
+          showReward("SECRET UNLOCKED", "Tell The Secret Code to Madam Vic for Prize", tier.secret, "SECRET CODE", "Keep this code private. Show it to Madam Vic to claim your prize.");
+          addToVault(tier.secret, "SECRET");
+          beep(880, .25, "sine", .07);
+          return;
+        }
+
+        const available = tier.codes.filter(c => !claimed.includes(c));
+        if (available.length === 0) {
+          showReward("NO CODES LEFT", tier.text, "ALL CLAIMED", "VOUCHER STATUS", "Every code in this score range has already been revealed and removed.");
+          return;
+        }
+
+        // random pick, then permanently remove it from the pool
+        const code = available[Math.floor(Math.random() * available.length)];
+        claimed.push(code);
+        saveClaimed(claimed);
+        addToVault(code, index === 0 ? "10-50" : "51-100");
+        showReward("VOUCHER UNLOCKED", tier.text, code, "YOUR WIFI CODE",
+          "This code is removed from the pool and cannot be claimed again.");
+        beep(760, .2, "sine", .07);
+      });
+    });
+  }
+
+  function addToVault(code, label) {
+    vault.push({ code: code, label: label });
+    el("vaultBtn").textContent = "VAULT (" + vault.length + ")";
+  }
+
+  function showReward(title, text, code, label, note) {
+    rewardCode = code;
+    rewardKind = code === "ALL CLAIMED" ? "none" : "code";
+    el("rewardTitle").textContent = title;
+    el("rewardText").textContent = text;
+    el("rewardCode").textContent = code;
+    el("codeLabel").textContent = label;
+    el("rewardNote").textContent = note;
+    el("copyBtn").style.display = rewardKind === "code" ? "inline-block" : "none";
+    el("rewardScreen").classList.add("show");
+    state = "reward";
+  }
+
+  function copyText(text, btn, doneMsg) {
+    const fallback = () => {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+    };
+    const finish = () => {
+      const old = btn.textContent;
+      btn.textContent = doneMsg || "COPIED!";
+      setTimeout(() => { btn.textContent = old; }, 1300);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(finish).catch(() => { fallback(); finish(); });
+    } else { fallback(); finish(); }
+  }
+
+  // ---------- overlays ----------
+  function hideAll() {
+    ["startScreen","rewardScreen","overScreen","vaultScreen"].forEach(id => el(id).classList.remove("show"));
+  }
+  function anyOverlayOpen() {
+    return ["startScreen","rewardScreen","overScreen","vaultScreen"].some(id => el(id).classList.contains("show"));
+  }
+  function openVault() {
+    renderVault();
+    stateBeforeVault = state === "playing" ? "playing" : null;
+    if (stateBeforeVault) state = "paused";
+    el("vaultScreen").classList.add("show");
+  }
+  function closeVault() {
+    el("vaultScreen").classList.remove("show");
+    if (stateBeforeVault) state = stateBeforeVault;
+    stateBeforeVault = null;
+  }
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(showToast.t);
+    showToast.t = setTimeout(() => toastEl.classList.remove("show"), 1800);
+  }
+  function renderVault() {
+    const list = el("vaultList");
+    list.innerHTML = "";
+    if (!vault.length) {
+      const p = document.createElement("p");
+      p.className = "empty";
+      p.textContent = "No codes yet. Reach 10 points to unlock your first one.";
+      list.appendChild(p);
+      return;
+    }
+    vault.forEach(item => {
+      const row = document.createElement("div");
+      row.className = "vault-item";
+      const label = document.createElement("div");
+      label.innerHTML = "<div class='code-label'>" + item.label + "</div>";
+      const code = document.createElement("span");
+      code.textContent = item.code;
+      label.appendChild(code);
+      const btn = document.createElement("button");
+      btn.textContent = "COPY";
+      btn.onclick = () => copyText(item.code, btn, "COPIED");
+      row.appendChild(label);
+      row.appendChild(btn);
+      list.appendChild(row);
+    });
+  }
+
+  // ---------- update / draw ----------
+  function update(dt) {
+    scroll += currentSpeed() * dt;
+
+    bird.vy = Math.min(760, bird.vy + 1650 * dt);
+    bird.y += bird.vy * dt;
+    bird.rot = Math.max(-0.5, Math.min(1.35, bird.vy / 700));
+    bird.wing += dt * (bird.vy < 0 ? 22 : 9);
+
+    // spawn buildings
+    const speed = currentSpeed();
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) {
+      const last = buildings[buildings.length - 1];
+      const x = last ? last.x + Math.max(230, speed * 1.45) : W + 90;
+      buildings.push(makeBuilding(x));
+      spawnTimer = Math.max(230, speed * 1.45) / speed;
+    }
+    buildings.forEach(b => { b.x -= speed * dt; });
+    buildings = buildings.filter(b => b.x + b.w > -10);
+
+    // scoring + collisions
+    buildings.forEach(b => {
+      if (!b.passed && b.x + b.w < bird.x - 4) {
+        b.passed = true;
+        score++;
+        scoreEl.textContent = String(score);
+        beep(900, .06, "sine", .04);
+        checkMilestones();
+      }
+    });
+
+    const bx1 = bird.x - 14, bx2 = bird.x + 15, by1 = bird.y - 11, by2 = bird.y + 12;
+    let hit = bird.y + 12 >= GROUND_Y || bird.y - 12 <= 0;
+    if (!hit) {
+      hit = buildings.some(b =>
+        bx2 > b.x && bx1 < b.x + b.w &&
+        (by1 < b.gapTop || by2 > b.gapBottom)
+      );
+    }
+
+    if (hit) {
+      for (let i = 0; i < 22; i++) {
+        particles.push({
+          x: bird.x, y: bird.y,
+          vx: (Math.random() - .5) * 330, vy: (Math.random() - .7) * 330,
+          life: .7 + Math.random() * .4,
+          color: i % 2 ? "#ffb454" : "#fff7ed",
+          size: 2 + Math.random() * 4
+        });
+      }
+      beep(180, .3, "sawtooth", .07);
+      state = "over";
+      if (score > best) {
+        best = score;
+        try { localStorage.setItem("flappyCityBest_v1", String(best)); } catch (e) {}
+      }
+      el("finalScore").textContent = String(score);
+      el("finalBest").textContent = String(best);
+      el("overHint").textContent = vault.length
+        ? "Your codes are saved in the Vault. Claim them at 10.0.0.1/client."
+        : "Reach 10 points to unlock your first voucher code.";
+      el("overScreen").classList.add("show");
+    }
+
+    particles.forEach(p => {
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vy += 500 * dt; p.life -= dt;
+    });
+    particles = particles.filter(p => p.life > 0);
+  }
+
+  function roundRect(x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  function drawBackground() {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#2a0a02");
+    sky.addColorStop(.45, "#7c2d12");
+    sky.addColorStop(1, "#ff9a3c");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+
+    // sun
+    ctx.save();
+    ctx.shadowColor = "#ffb454";
+    ctx.shadowBlur = 70;
+    ctx.fillStyle = "rgba(255,190,110,.9)";
+    ctx.beginPath();
+    ctx.arc(W - 92, 168, 52, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    // far skyline
+    function skyline(scrollFactor, baseH, alpha, color) {
+      const bw = 46, total = W + bw;
+      const offset = (scroll * scrollFactor) % bw;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = alpha;
+      for (let i = -1; i < Math.ceil(W / bw) + 2; i++) {
+        const n = i + Math.floor((scroll * scrollFactor) / bw);
+        const h = baseH + ((n * 37 + 11) % 5) * 18;
+        const x = i * bw - offset;
+        ctx.fillRect(x, GROUND_Y - h, bw - 6, h);
+      }
+      ctx.globalAlpha = 1;
+    }
+    skyline(.12, 95, .35, "#3b1206");
+    skyline(.28, 150, .55, "#240903");
+
+    // ground
+    ctx.fillStyle = "#170502";
+    ctx.fillRect(0, GROUND_Y, W, H - GROUND_Y);
+    ctx.fillStyle = "#ff7a18";
+    ctx.fillRect(0, GROUND_Y, W, 3);
+    ctx.fillStyle = "rgba(255,180,84,.45)";
+    const dashOffset = (scroll * .8) % 60;
+    for (let x = -60; x < W + 60; x += 60) {
+      ctx.fillRect(x - dashOffset, GROUND_Y + 30, 32, 3);
+    }
+  }
+
+  function drawBuildingSegment(x, y, w, h, seed, isTop) {
+    if (h <= 0) return;
+    const grad = ctx.createLinearGradient(x, 0, x + w, 0);
+    grad.addColorStop(0, "#3a1206");
+    grad.addColorStop(.5, "#5c1d09");
+    grad.addColorStop(1, "#2b0b03");
+    ctx.fillStyle = grad;
+    ctx.fillRect(x, y, w, h);
+
+    ctx.fillStyle = "rgba(255,180,84,.22)";
+    ctx.fillRect(x, y, 3, h);
+    ctx.fillStyle = "rgba(0,0,0,.3)";
+    ctx.fillRect(x + w - 4, y, 4, h);
+
+    // windows
+    const stepX = 17, stepY = 22;
+    const startY = isTop ? 10 : y + 16;
+    const endY = isTop ? y + h - 12 : y + h - 10;
+    for (let wy = startY; wy + 10 < endY; wy += stepY) {
+      for (let wx = x + 9; wx + 9 < x + w - 6; wx += stepX) {
+        const lit = ((Math.floor(wx) * 7 + Math.floor(wy) * 13 + seed) % 5) < 2;
+        ctx.fillStyle = lit ? "rgba(255,190,110,.85)" : "rgba(10,3,1,.55)";
+        ctx.fillRect(wx, wy, 9, 11);
+      }
+    }
+
+    // glowing edge facing the gap
+    const edgeY = isTop ? y + h - 4 : y;
+    ctx.fillStyle = "#ffb454";
+    ctx.shadowColor = "#ff7a18";
+    ctx.shadowBlur = 14;
+    ctx.fillRect(x - 2, edgeY, w + 4, 4);
+    ctx.shadowBlur = 0;
+  }
+
+  function drawBuildings() {
+    buildings.forEach(b => {
+      drawBuildingSegment(b.x, 0, b.w, b.gapTop, b.seed, true);
+      drawBuildingSegment(b.x, b.gapBottom, b.w, H - b.gapBottom, b.seed + 7, false);
+    });
+  }
+
+  function drawBird() {
+    ctx.save();
+    ctx.translate(bird.x, bird.y);
+    ctx.rotate(bird.rot);
+    ctx.shadowColor = "rgba(255,122,24,.8)";
+    ctx.shadowBlur = 18;
+
+    // tail
+    ctx.fillStyle = "#ff7a18";
+    ctx.beginPath();
+    ctx.moveTo(-17, -2); ctx.lineTo(-25, -10); ctx.lineTo(-24, 8); ctx.closePath();
+    ctx.fill();
+
+    // body
+    const g = ctx.createLinearGradient(0, -14, 0, 14);
+    g.addColorStop(0, "#ffe0a3");
+    g.addColorStop(.55, "#ffb454");
+    g.addColorStop(1, "#ff7a18");
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 17, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // wing
+    ctx.fillStyle = "#fff7ed";
+    ctx.beginPath();
+    ctx.ellipse(-4, 3, 9, 5, Math.sin(bird.wing) * .6 - .2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // eye
+    ctx.fillStyle = "#fff7ed";
+    ctx.beginPath(); ctx.arc(8, -5, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#1a0601";
+    ctx.beginPath(); ctx.arc(10, -5, 2.2, 0, Math.PI * 2); ctx.fill();
+
+    // beak
+    ctx.fillStyle = "#fff7ed";
+    ctx.beginPath();
+    ctx.moveTo(15, 0); ctx.lineTo(27, 3); ctx.lineTo(15, 7); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawParticles() {
+    particles.forEach(p => {
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.globalAlpha = 1;
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    drawBackground();
+    drawBuildings();
+    drawBird();
+    drawParticles();
+
+    if (state === "menu") {
+      ctx.fillStyle = "rgba(20,5,0,.35)";
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  function loop(time) {
+    const dt = Math.min(.032, (time - lastTime) / 1000 || 0);
+    lastTime = time;
+    if (state === "playing") update(dt);
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  // ---------- input ----------
+  function pointerDown(e) {
+    if (e.target.closest && e.target.closest("button")) return;
+    // Stop the browser from synthesising a second (ghost) click/touch event.
+    if (e.cancelable) e.preventDefault();
+    if (state === "menu") { startGame(); return; }
+    if (anyOverlayOpen()) return;
+    if (state === "playing") flap();
+  }
+  el("game").addEventListener("pointerdown", pointerDown);
+
+  window.addEventListener("keydown", (e) => {
+    if (e.code === "Space" || e.code === "ArrowUp") {
+      e.preventDefault();
+      if (e.repeat) return;          // holding a key must not auto-flap
+      if (state === "menu") startGame();
+      else if (state === "playing") flap();
+    }
+  });
+
+  // Buttons must not stay focused: a later Space press would "click" them again.
+  function onButton(id, fn) {
+    el(id).onclick = (e) => {
+      e.preventDefault();
+      if (e.currentTarget && e.currentTarget.blur) e.currentTarget.blur();
+      fn(e);
+    };
+  }
+  onButton("startBtn", () => startGame());
+  onButton("retryBtn", () => startGame());
+  onButton("continueBtn", () => {
+    el("rewardScreen").classList.remove("show");
+    state = "playing";
+    lastFlapTime = performance.now();
+  });
+  onButton("copyBtn", (e) => {
+    if (rewardKind === "code") copyText(rewardCode, e.currentTarget, "COPIED!");
+  });
+  onButton("soundBtn", (e) => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? "SOUND ON" : "SOUND OFF";
+  });
+  onButton("vaultBtn", () => openVault());
+  onButton("overVaultBtn", () => openVault());
+  onButton("closeVaultBtn", () => closeVault());
+
+  resetGame();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
